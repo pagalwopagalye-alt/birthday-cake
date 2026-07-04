@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1.0">
+        <title>Birthday cake</title>
+        <link rel="stylesheet" href="style.css"/>
+
+        <!--Google font-->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitcount+Single:wght@100..900&display=swap" rel="stylesheet">
+    </head>
+    <body>
+        <div class="container">
+            <div id="birthdayText"></div>
+            <div class="cake-container">
+                 <div id="cake" class="cake"></div>
+            </div>
+        </div>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const name = params.get("name") || "Sukku✨";
+
+        let candleCount = parseInt(params.get("candles"))|| 4;
+        candleCount = Math.min(Math.max(candleCount, 1), 30);
+
+        const birthdayText = document.getElementById("birthdayText");
+        birthdayText.innerHTML = `
+            <div id="mainTitle">Happy Birthday ${name}</div>
+            <div id="subTitle">Make a wish and blow out the candles😌!</div>`;
+
+            const cake = document.getElementById("cake");
+
+            //candle colors
+            const colors = [
+                "green-candle",
+                "purple-candle",
+                "blue-candle",
+                "yellow-candle",
+    ];
+    
+    const CAKE_VISUAL_WIDTH = 35;
+    const CANDLE_VISUAL_WIDTH = 2;
+
+    //add candles on top of cake
+
+    function createCandles(count) {
+        cake.innerHTML = "" ;
+        const availableWidth = CAKE_VISUAL_WIDTH;
+        const candlesPerRow = 6;
+        const rowCount = Math.ceil(count/candlesPerRow);
+        const shiftAmount = 4;
+        
+        for (let i = 0; i < count; i++) {
+            const candle = document.createElement("div");
+            candle.classList.add("candle");
+            const colorClass = colors[Math.floor(Math.random() * colors.length)];
+            candle.classList.add(colorClass);
+
+            const row = Math.floor(i / candlesPerRow);
+            const col = i % candlesPerRow;
+            const totalCandlesInRow = Math.min(candlesPerRow, count-row * candlesPerRow);
+
+            const rowSpacing = availableWidth/(totalCandlesInRow + 1);
+
+            const leftBase = rowSpacing * (col + 1) - CANDLE_VISUAL_WIDTH/2 + 5 ;
+
+            const rowShift = row % 2 === 0 ? 0 : shiftAmount;
+
+            candle.style.position = "absolute";
+            candle.style.top = `${10 + row * 3}px`;
+            candle.style.left = `${leftBase-rowShift + 4}px`;
+
+            cake.appendChild(candle);
+        }
+        }
+    
+        createCandles(candleCount);
+
+        async function startMicDetection() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+    }
+});
+
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        const source = audioContext.createMediaStreamSource(stream);
+
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 1024;
+
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.fftSize);
+
+        let blowFrames = 0;
+        let blown = false;
+
+        function detectBlow() {
+            if (blown) return;
+
+            analyser.getByteTimeDomainData(dataArray);
+
+            let sum = 0;
+
+            for (let i = 0; i < dataArray.length; i++) {
+                const sample = (dataArray[i] - 128) / 128;
+                sum += sample * sample;
+            }
+
+            // Root Mean Square (volume)
+            const rms = Math.sqrt(sum / dataArray.length);
+
+            console.log("RMS:", rms.toFixed(3));
+
+            if (rms > 0.08) {
+                blowFrames++;
+            } else {
+                blowFrames = 0;
+            }
+
+            // Require ~100 ms of continuous blowing
+            if (blowFrames >= 6) {
+                blown = true;
+
+                stream.getTracks().forEach(track => track.stop());
+                audioContext.close();
+
+                blowOutCandles();
+                return;
+            }
+
+            requestAnimationFrame(detectBlow);
+        }
+
+        detectBlow();
+
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+        function blowOutCandles() {
+            const candles = document.querySelectorAll(".candle");
+            candles.forEach(candle => {
+                candle.classList.add("blown");
+            });
+            const subTitle = document.getElementById("subTitle");
+            subTitle.innerText = "May all your wishes come true😁!";
+        }
+
+        startMicDetection();
+    
+    
+   
+       </script>
+       </body>
+       </html>
+
+       
+    
